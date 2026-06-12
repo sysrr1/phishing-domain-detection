@@ -9,6 +9,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy project files
 COPY . .
 
+# Download dataset and train the model during build
+RUN python scripts/download_data.py --size 5000
+RUN python -m src.models.train
+
 # Expose port
 EXPOSE 8000
 

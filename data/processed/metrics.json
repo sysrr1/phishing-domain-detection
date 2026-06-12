@@ -1,0 +1,63 @@
+{
+  "accuracy": 0.8957,
+  "precision": 0.9015,
+  "recall": 0.8957,
+  "f1_score": 0.8965,
+  "confusion_matrix": [
+    [
+      910,
+      9,
+      81
+    ],
+    [
+      107,
+      860,
+      33
+    ],
+    [
+      78,
+      5,
+      917
+    ]
+  ],
+  "class_names": [
+    "legitimate",
+    "phishing",
+    "suspected"
+  ],
+  "feature_importances": {
+    "tld_is_high_risk": 0.1478,
+    "longest_subdomain_length": 0.1125,
+    "avg_subdomain_length": 0.1028,
+    "num_subdomains": 0.1009,
+    "subdomain_depth": 0.0959,
+    "num_unicode_categories": 0.0775,
+    "domain_length": 0.0732,
+    "entropy": 0.0622,
+    "num_hyphens": 0.0432,
+    "consonant_ratio": 0.0418,
+    "num_digits": 0.0369,
+    "min_edit_distance_to_brand": 0.0359,
+    "digit_ratio": 0.0339,
+    "tld_is_cctld": 0.0189,
+    "has_brand_substring": 0.0069,
+    "uses_tunnelling_service": 0.0031,
+    "has_suspicious_keyword": 0.0021,
+    "domain_has_multiple_tld_like_parts": 0.002,
+    "num_suspicious_keywords": 0.0018,
+    "is_ip_address": 0.0003,
+    "brand_x_high_risk_tld": 0.0003,
+    "is_punycode": 0.0001,
+    "brand_x_suspicious_kw": 0.0,
+    "has_mixed_scripts": 0.0,
+    "phishing_combo_score": 0.0,
+    "num_homoglyphs": 0.0,
+    "has_homoglyph": 0.0,
+    "has_www_prefix": 0.0,
+    "num_special_chars": 0.0
+  },
+  "train_size": 12000,
+  "test_size": 3000,
+  "n_features": 29,
+  "timestamp": "2026-06-12T02:26:55.598077"
+}

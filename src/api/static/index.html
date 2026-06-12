@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PhishGuard — Phishing Domain Detection</title>
+  <meta name="description" content="AI-powered phishing domain detection for Critical Sector Entities. Classify domains as phishing, suspected, or legitimate instantly."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    /* ===== DESIGN TOKENS ===== */
+    :root {
+      --bg-0: #0a0d14;
+      --bg-1: #111827;
+      --bg-2: #1a2235;
+      --bg-3: #1f2d44;
+      --border: rgba(255,255,255,0.07);
+      --border-bright: rgba(255,255,255,0.15);
+      --text-primary: #f0f4ff;
+      --text-secondary: #8b9cbf;
+      --text-muted: #4b5a72;
+
+      --accent: #6366f1;
+      --accent-glow: rgba(99,102,241,0.35);
+      --accent-2: #818cf8;
+
+      --phishing: #ef4444;
+      --phishing-bg: rgba(239,68,68,0.12);
+      --phishing-border: rgba(239,68,68,0.3);
+      --suspected: #f59e0b;
+      --suspected-bg: rgba(245,158,11,0.12);
+      --suspected-border: rgba(245,158,11,0.3);
+      --legitimate: #10b981;
+      --legitimate-bg: rgba(16,185,129,0.12);
+      --legitimate-border: rgba(16,185,129,0.3);
+
+      --radius: 12px;
+      --radius-lg: 18px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.4);
+      --shadow-glow: 0 0 40px rgba(99,102,241,0.15);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-0);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== BACKGROUND ===== */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 0%, rgba(99,102,241,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 100%, rgba(16,185,129,0.06) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page-wrap { position: relative; z-index: 1; }
+
+    /* ===== HEADER ===== */
+    header {
+      padding: 20px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      background: rgba(10,13,20,0.7);
+      position: sticky; top: 0; z-index: 100;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+    .logo-text { font-weight: 800; font-size: 1.3rem; letter-spacing: -0.02em; }
+    .logo-text span { color: var(--accent-2); }
+
+    .header-status {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.8rem; color: var(--text-secondary);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--legitimate);
+      box-shadow: 0 0 8px var(--legitimate);
+      animation: pulse 2s infinite;
+    }
+    .status-dot.offline { background: var(--phishing); box-shadow: 0 0 8px var(--phishing); animation: none; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    /* ===== HERO ===== */
+    .hero {
+      text-align: center;
+      padding: 64px 24px 48px;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--accent-glow);
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent-2);
+      margin-bottom: 20px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #f0f4ff 0%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+      max-width: 560px;
+      margin: 0 auto 36px;
+      line-height: 1.7;
+    }
+
+    /* ===== SEARCH CARD ===== */
+    .search-card {
+      max-width: 720px;
+      margin: 0 auto 56px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow), var(--shadow-glow);
+    }
+
+    .tab-row {
+      display: flex; gap: 4px;
+      background: var(--bg-0);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+    .tab {
+      flex: 1; padding: 8px;
+      border: none; background: transparent;
+      color: var(--text-secondary);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.85rem; font-weight: 500;
+      border-radius: 7px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab.active {
+      background: var(--bg-3);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .tab:hover:not(.active) { color: var(--text-primary); }
+
+    .input-group { display: flex; gap: 10px; }
+    .domain-input {
+      flex: 1;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+    .domain-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .domain-input::placeholder { color: var(--text-muted); }
+
+    .batch-input {
+      width: 100%;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      resize: vertical;
+      min-height: 100px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      margin-bottom: 10px;
+    }
+    .batch-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .batch-hint { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: linear-gradient(135deg, var(--accent), #7c3aed);
+      border: none; border-radius: var(--radius);
+      padding: 13px 22px;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem; font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(99,102,241,0.4);
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.5); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-full { width: 100%; justify-content: center; }
+
+    /* ===== SPINNER ===== */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    .loading .spinner { display: block; }
+    .loading .btn-icon { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== RESULTS ===== */
+    #results { max-width: 720px; margin: 0 auto 56px; }
+
+    .result-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      margin-bottom: 16px;
+      animation: slideIn 0.3s ease;
+      box-shadow: var(--shadow);
+    }
+    @keyframes slideIn {
+      from { opacity:0; transform: translateY(10px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    .result-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+    }
+    .result-domain {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem; font-weight: 500;
+      color: var(--text-primary);
+    }
+    .label-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.07em;
+    }
+    .label-badge.phishing  { background: var(--phishing-bg);  border: 1px solid var(--phishing-border);  color: var(--phishing); }
+    .label-badge.suspected { background: var(--suspected-bg); border: 1px solid var(--suspected-border); color: var(--suspected); }
+    .label-badge.legitimate{ background: var(--legitimate-bg);border: 1px solid var(--legitimate-border);color: var(--legitimate);}
+
+    /* Confidence bar */
+    .confidence-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .confidence-label { font-size: 0.78rem; color: var(--text-secondary); width: 80px; flex-shrink:0; }
+    .confidence-track {
+      flex: 1; height: 6px; background: var(--bg-0);
+      border-radius: 999px; overflow: hidden;
+    }
+    .confidence-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    }
+    .confidence-fill.phishing  { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .confidence-fill.suspected { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .confidence-fill.legitimate{ background: linear-gradient(90deg, #10b981, #34d399); }
+    .confidence-pct { font-size: 0.78rem; font-weight: 600; width: 40px; text-align: right; }
+
+    /* Feature grid */
+    .features-toggle {
+      background: transparent; border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 12px;
+      color: var(--text-secondary); font-size: 0.78rem;
+      cursor: pointer; font-family: 'Inter', sans-serif;
+      transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+    }
+    .features-toggle:hover { border-color: var(--border-bright); color: var(--text-primary); }
+    .features-panel { display: none; margin-top: 14px; }
+    .features-panel.open { display: block; }
+    .features-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px;
+    }
+    .feature-item {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .feature-name { font-size: 0.72rem; color: var(--text-secondary); }
+    .feature-val  { font-size: 0.78rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; color: var(--text-primary); }
+    .feature-val.nonzero { color: var(--suspected); }
+
+    /* ===== STATS SECTION ===== */
+    #stats-section { max-width: 720px; margin: 0 auto 56px; }
+    .section-title {
+      font-size: 1.1rem; font-weight: 700;
+      margin-bottom: 16px; color: var(--text-primary);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title span { color: var(--text-muted); font-weight: 400; font-size: 0.85rem; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 12px; }
+    .stat-card {
+      background: var(--bg-1); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+      text-align: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .stat-num { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; }
+    .stat-lbl { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.07em; }
+
+    .tld-list { margin-top: 16px; }
+    .tld-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .tld-row:last-child { border-bottom: none; }
+    .tld-name { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; width: 80px; }
+    .tld-bar-track { flex: 1; height: 6px; background: var(--bg-0); border-radius: 999px; overflow: hidden; }
+    .tld-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--phishing), #f87171); }
+    .tld-count { font-size: 0.78rem; color: var(--text-secondary); width: 40px; text-align: right; }
+
+    /* ===== ERROR TOAST ===== */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: #1e1b2e; border: 1px solid var(--phishing-border);
+      border-radius: var(--radius); padding: 14px 18px;
+      color: var(--phishing); font-size: 0.85rem;
+      box-shadow: var(--shadow);
+      transform: translateY(80px); opacity: 0;
+      transition: all 0.3s;
+      max-width: 340px; z-index: 999;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ===== FOOTER ===== */
+    footer {
+      text-align: center; padding: 32px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted); font-size: 0.78rem;
+    }
+    footer a { color: var(--accent-2); text-decoration: none; }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 600px) {
+      header { padding: 16px 20px; }
+      .hero { padding: 40px 16px 32px; }
+      .search-card, #results, #stats-section { margin-left: 16px; margin-right: 16px; }
+      .input-group { flex-direction: column; }
+      .btn { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🛡️</div>
+      <span class="logo-text">Phish<span>Guard</span></span>
+    </div>
+    <div class="header-status">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">Connecting…</span>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-badge">🤖 AI/ML Powered</div>
+    <h1>Detect Phishing Domains<br/>Instantly</h1>
+    <p>Submit any domain and our Random Forest model will classify it as
+       <strong style="color:var(--phishing)">phishing</strong>,
+       <strong style="color:var(--suspected)">suspected</strong>, or
+       <strong style="color:var(--legitimate)">legitimate</strong>
+       using 26 hand-crafted security features.</p>
+  </div>
+
+  <!-- SEARCH CARD -->
+  <div class="search-card" id="search-card">
+    <div class="tab-row">
+      <button class="tab active" id="tab-single" onclick="switchTab('single')">Single Domain</button>
+      <button class="tab" id="tab-batch"  onclick="switchTab('batch')">Batch (up to 100)</button>
+    </div>
+
+    <!-- Single mode -->
+    <div id="mode-single">
+      <div class="input-group">
+        <input id="domain-input" class="domain-input" type="text"
+               placeholder="e.g. paypal-login-secure.tk"
+               autocomplete="off" spellcheck="false"
+               onkeydown="if(event.key==='Enter') analyzeSingle()"/>
+        <button class="btn" id="btn-single" onclick="analyzeSingle()">
+          <span class="btn-icon">🔍</span>
+          <div class="spinner"></div>
+          Analyze
+        </button>
+      </div>
+    </div>
+
+    <!-- Batch mode -->
+    <div id="mode-batch" style="display:none">
+      <textarea id="batch-input" class="batch-input"
+                placeholder="paypal-login-secure.tk&#10;google.com&#10;suspicious-bank.xyz&#10;..."></textarea>
+      <p class="batch-hint">One domain per line · Maximum 100 domains</p>
+      <button class="btn btn-full" id="btn-batch" onclick="analyzeBatch()">
+        <span class="btn-icon">🔍</span>
+        <div class="spinner"></div>
+        Analyze All
+      </button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results"></div>
+
+  <!-- STATS -->
+  <div id="stats-section">
+    <div class="section-title">
+      Live Statistics <span id="stats-timestamp"></span>
+    </div>
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <div class="stat-num" id="stat-total">—</div>
+        <div class="stat-lbl">Total Analyzed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--phishing)"  id="stat-phishing">—</div>
+        <div class="stat-lbl">Phishing</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--suspected)" id="stat-suspected">—</div>
+        <div class="stat-lbl">Suspected</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" style="color:var(--legitimate)"id="stat-legitimate">—</div>
+        <div class="stat-lbl">Legitimate</div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:28px">
+      Top Risky TLDs <span>from phishing predictions</span>
+    </div>
+    <div id="tld-list" class="tld-list"></div>
+  </div>
+
+</div><!-- .page-wrap -->
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<footer>
+  Built with ❤️ · <a href="/docs" target="_blank">Swagger API Docs</a> ·
+  <a href="/redoc" target="_blank">ReDoc</a> ·
+  Model: RandomForest · 26 features · 3-class classification
+</footer>
+
+<script>
+  const API = '';  // same-origin
+
+  // ===== TAB SWITCH =====
+  function switchTab(mode) {
+    document.getElementById('mode-single').style.display = mode === 'single' ? '' : 'none';
+    document.getElementById('mode-batch').style.display  = mode === 'batch'  ? '' : 'none';
+    document.getElementById('tab-single').classList.toggle('active', mode === 'single');
+    document.getElementById('tab-batch').classList.toggle('active',  mode === 'batch');
+    document.getElementById('results').innerHTML = '';
+  }
+
+  // ===== ANALYZE SINGLE =====
+  async function analyzeSingle() {
+    const domain = document.getElementById('domain-input').value.trim();
+    if (!domain) { showToast('Please enter a domain name.'); return; }
+
+    setLoading('btn-single', true);
+    try {
+      const res = await fetch(`${API}/api/predict`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ domain })
+      });
+      if (!res.ok) throw new Error(`API error ${res.status}`);
+      const data = await res.json();
+      document.getElementById('results').innerHTML = renderResult(data);
+      loadStats();
+    } catch(e) {
+      showToast(e.message.includes('fetch') ? 'Cannot reach API. Is the server running?' : e.message);
+    } finally {
+      setLoading('btn-single', false);
+    }
+  }
+
+  // ===== ANALYZE BATCH =====
+  async function analyzeBatch() {
+    const raw = document.getElementById('batch-input').value.trim();
+    if (!raw) { showToast('Please enter at least one domain.'); return; }
+
+    const domains = [...new Set(raw.split('\n').map(d => d.trim()).filter(Boolean))].slice(0, 100);
+    if (domains.length === 0) { showToast('No valid domains found.'); return; }
+
+    setLoading('btn-batch', true);
+    try {
+      const res = await fetch(`${API}/api/predict/batch`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ domains })
+      });
+      if (!res.ok) throw new Error(`API error ${res.status}`);
+      const data = await res.json();
+      document.getElementById('results').innerHTML =
+        data.predictions.map(p => renderResult(p)).join('');
+      loadStats();
+    } catch(e) {
+      showToast(e.message.includes('fetch') ? 'Cannot reach API. Is the server running?' : e.message);
+    } finally {
+      setLoading('btn-batch', false);
+    }
+  }
+
+  // ===== RENDER A RESULT CARD =====
+  function renderResult(d) {
+    const lbl   = d.label.toLowerCase();
+    const pct   = Math.round(d.confidence * 100);
+    const icons = { phishing: '🚨', suspected: '⚠️', legitimate: '✅' };
+    const icon  = icons[lbl] || '❓';
+
+    const featEntries = Object.entries(d.features || {});
+    const featHtml = featEntries.map(([k, v]) => {
+      const isNZ = Number(v) !== 0;
+      const disp = typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(3)) : v;
+      return `<div class="feature-item">
+        <span class="feature-name">${k}</span>
+        <span class="feature-val ${isNZ ? 'nonzero' : ''}">${disp}</span>
+      </div>`;
+    }).join('');
+
+    const uid = 'f' + Math.random().toString(36).slice(2);
+
+    return `
+    <div class="result-card">
+      <div class="result-header">
+        <span class="result-domain">${escHtml(d.domain)}</span>
+        <span class="label-badge ${lbl}">${icon} ${d.label}</span>
+      </div>
+
+      <div class="confidence-row">
+        <span class="confidence-label">Confidence</span>
+        <div class="confidence-track">
+          <div class="confidence-fill ${lbl}" style="width:${pct}%"></div>
+        </div>
+        <span class="confidence-pct">${pct}%</span>
+      </div>
+
+      <button class="features-toggle" onclick="toggleFeatures('${uid}')">
+        <span>🔬</span> Show 26 features
+      </button>
+      <div class="features-panel" id="${uid}">
+        <div class="features-grid">${featHtml}</div>
+      </div>
+    </div>`;
+  }
+
+  function toggleFeatures(uid) {
+    const panel = document.getElementById(uid);
+    panel.classList.toggle('open');
+    const btn = panel.previousElementSibling;
+    btn.textContent = panel.classList.contains('open') ? '🔬 Hide features' : '🔬 Show 26 features';
+    btn.innerHTML = `<span>🔬</span> ${panel.classList.contains('open') ? 'Hide features' : 'Show 26 features'}`;
+  }
+
+  // ===== LOAD STATS =====
+  async function loadStats() {
+    try {
+      const res = await fetch(`${API}/api/stats`);
+      if (!res.ok) return;
+      const d = await res.json();
+
+      document.getElementById('stat-total').textContent    = d.total_domains_analysed ?? 0;
+      document.getElementById('stat-phishing').textContent  = d.label_distribution?.phishing  ?? 0;
+      document.getElementById('stat-suspected').textContent = d.label_distribution?.suspected ?? 0;
+      document.getElementById('stat-legitimate').textContent= d.label_distribution?.legitimate?? 0;
+
+      const tlds = d.top_risky_tlds || [];
+      const maxCount = tlds[0]?.count || 1;
+      document.getElementById('tld-list').innerHTML = tlds.length
+        ? tlds.map(t => `
+            <div class="tld-row">
+              <span class="tld-name">.${escHtml(t.tld)}</span>
+              <div class="tld-bar-track">
+                <div class="tld-bar-fill" style="width:${Math.round(t.count/maxCount*100)}%"></div>
+              </div>
+              <span class="tld-count">${t.count}</span>
+            </div>`).join('')
+        : '<p style="color:var(--text-muted);font-size:0.85rem">No phishing predictions yet.</p>';
+
+      document.getElementById('stats-timestamp').textContent =
+        '· updated ' + new Date().toLocaleTimeString();
+    } catch(_) {}
+  }
+
+  // ===== API HEALTH CHECK =====
+  async function checkHealth() {
+    try {
+      const res = await fetch(`${API}/`);
+      const ok  = res.ok;
+      document.getElementById('status-dot').className  = 'status-dot' + (ok ? '' : ' offline');
+      document.getElementById('status-text').textContent = ok ? 'API online' : 'API offline';
+    } catch(_) {
+      document.getElementById('status-dot').className  = 'status-dot offline';
+      document.getElementById('status-text').textContent = 'API offline';
+    }
+  }
+
+  // ===== UTILS =====
+  function setLoading(btnId, on) {
+    const btn = document.getElementById(btnId);
+    btn.disabled = on;
+    btn.parentElement.classList.toggle('loading', on);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = '⚠️ ' + msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4000);
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, m =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // ===== INIT =====
+  checkHealth();
+  loadStats();
+  setInterval(loadStats, 30_000);   // refresh stats every 30s
+  setInterval(checkHealth, 15_000); // re-check API every 15s
+
+  // Focus input on load
+  document.getElementById('domain-input').focus();
+</script>
+</body>
+</html>

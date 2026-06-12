@@ -1,0 +1,46 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# Environment variables
+.env
+.env.local
+
+# Large dataset files (regenerate via scripts/download_data.py or scripts/build_model.py)
+data/raw/dataset.csv
+data/predictions.db
+
+# Trained model artifacts (regenerate via scripts/build_model.py)
+data/processed/model.joblib
+data/processed/label_encoder.joblib
+
+# Local data source files (too large for GitHub)
+verified_online.csv
+tranco_YW9WG-1m.csv/
+tranco_YW9WG-1m.csv.zip
+*.pdf
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Temporary / debug scripts
+test_pdf.py
+test_api.py
+debug_predictions.py
